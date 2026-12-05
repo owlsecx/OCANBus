@@ -1,62 +1,158 @@
-# 🦉 OCANBus
+<h1 align="center">🦉 OCANBus</h1>
+
+<p align="center"><b>CAN Bus Capture Analyzer</b><br/>
+candump/log reader · DBC signal decode · UDS / OBD-II · per-ID stats · anomaly scan</p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Platform-Linux-0a0c10?style=flat-square"/>
-  <img src="https://img.shields.io/badge/Category-Security-blue?style=flat-square"/>
-  <img src="https://img.shields.io/badge/License-Proprietary-orange?style=flat-square"/>
-  <img src="https://img.shields.io/badge/Part%20of-OwlSec%20Toolkit-7b5ea7?style=flat-square"/>
-  <img src="https://img.shields.io/badge/Version-1.0-cyan?style=flat-square"/>
+  <img src="https://img.shields.io/badge/Platform-Linux-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Category-ONet-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/License-GPL--3.0-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Go-1.22%2B-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Deps-stdlib%20only-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/OwlSec-Toolkit-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Version-1.0-0a0a0a?style=flat-square&labelColor=b30000"/>
 </p>
 
-> **OCANBus** — part of the OwlSec Toolkit.
+<p align="center">
+  <a href="https://github.com/owlsecx/OCANBus/releases/tag/v1.0"><b>⬇️ Download v1.0</b></a> ·
+  <a href="https://owlsec.org"><b>owlsec.org</b></a>
+</p>
 
 ---
 
-> ⚠️ **AUTHORISED USE ONLY** — Use only on systems you own or have explicit written permission to test. Unauthorised use is illegal.
+> ⚠️ **AUTHORISED USE ONLY** — Analyse only captures from a bus you own or are authorised to test. OCANBus never writes to a CAN bus. Unauthorised use is illegal.
 
 ---
 
 ## 📌 Overview
 
-OCANBus analyzes CAN bus captures from your own vehicle or test bench. It reads candump, SavvyCAN and ASCII logs (including 29-bit and CAN-FD frames), decodes signals using a DBC database and profiles every arbitration ID. Its anomaly engine flags flooding, injection and diagnostic activity. It reads capture files only and never writes to a bus.
+> 🔓 **OCANBus is fully open source.** The complete source code is published in this
+> repository under the GNU GPL-3.0. Nothing is hidden: read it, build it, audit it.
+
+OCANBus analyses a recorded CAN bus capture (candump / log / CSV). It computes
+per-arbitration-ID statistics and bus load, decodes signals against a DBC
+database, parses UDS / OBD-II diagnostic exchanges, draws an ASCII timeline, and
+flags anomalies such as flooding, injection and suspicious diagnostic sessions.
+
+---
+
+## 💭 Why I built this
+
+Car-hacking write-ups make it look easy, but a raw `candump` log is thousands of
+near-identical lines and the interesting part — a flood, an injected frame, a
+diagnostic session that shouldn't be there — is buried. Real decoding needs a
+DBC and UDS knowledge most quick scripts skip. I wanted one offline analyzer
+that takes the log I captured, decodes the signals, understands UDS/OBD-II, and
+points at the anomalies, without ever touching the bus itself. That is OCANBus.
 
 ---
 
 ## ✨ Features
 
-- Reads candump, candump -L logs, ASCII ID#DATA, SavvyCAN CSV, 29-bit extended IDs and CAN-FD
-- DBC parser with Intel/Motorola bit layouts, scale/offset, units and value tables
-- Per-ID statistics: message counts, period, DLC and bus load
-- Anomaly engine: ID flooding, unknown IDs, cadence breaks, counter stalls, payload entropy, DLC changes and security-access attempts
-- UDS and OBD-II decoder (services, negative response codes, PIDs)
-- Arbitration ID map, ASCII bus timeline and TXT/JSON/MD/CSV/SARIF reports
+- Reads candump / log / CSV captures
+- **Per-ID statistics** and bus-load estimate (configurable bitrate)
+- **DBC** subset parser + signal decoding (filter by arbitration ID)
+- **UDS / OBD-II** diagnostic frame decoding
+- **Anomaly engine** — flooding, injection, diagnostic findings
+- ASCII **timeline** and full **ID map**
+- Sample capture (+ `.dbc`) generator, optionally with attack traffic
+- Reports: TXT / JSON / Markdown / CSV / SARIF; interactive menu + CLI
+- `--anomalies` exits `3` on HIGH/CRITICAL (CI-friendly)
 
 ---
 
 ## ⚙️ Requirements
 
 - **Linux**
-- **No Python installation needed** — runs as a standalone executable
+- From source: Go 1.22 or newer (standard library only)
+
+---
+
+## 📥 Install / Download
+
+**Prebuilt Linux x86-64 binary** — download `OCANBus` from the
+[v1.0 release](https://github.com/owlsecx/OCANBus/releases/tag/v1.0):
+
+```bash
+chmod +x OCANBus
+./OCANBus
+```
+
+**From source:**
+
+```bash
+git clone https://github.com/owlsecx/OCANBus.git
+cd OCANBus
+go build -o OCANBus .
+./OCANBus
+```
 
 ---
 
 ## 🚀 Usage
 
 ```bash
-./OCANBus                                    # interactive menu
-./OCANBus --file candump.log --stats
-./OCANBus --file candump.log --anomalies
-./OCANBus --file candump.log --decode --dbc vehicle.dbc
-./OCANBus --file candump.log --uds
+OCANBus                                     # interactive menu
+OCANBus --demo capture.log                  # write a sample capture + .dbc
+OCANBus --file capture.log --stats --json
+OCANBus --file capture.log --anomalies
+OCANBus --file capture.log --decode --dbc vehicle.dbc
+OCANBus --file capture.log --uds
 ```
 
-Run `./OCANBus --help` for the full list of options.
+---
+
+## 🗂️ Project layout
+
+A single Go module (`package main`), standard library only:
+
+```
+anomaly.go
+app.go
+banner.go
+capture.go
+cli.go
+config.go
+dbc.go
+demo.go
+doc.go
+engines.go
+format.go
+help.go
+input.go
+main.go
+modules.go
+settings.go
+signals.go
+statistics.go
+uds.go
+ui.go
+```
+
+---
+
+## 🔍 Transparency
+
+OCANBus is fully open source: the complete code is in this repository, so you can read
+exactly what it does. **No telemetry, no analytics, no licence check-in.** It uses
+only the Go standard library. Verify it yourself — read the source.
+
+Release signing, GPL compliance and vulnerability reporting:
+[**TRUST.md**](https://github.com/owlsecx/owl-os/blob/main/TRUST.md)
+
+---
+
+## 🤝 Feedback
+
+Found a bug or have an idea? Open an
+[issue](https://github.com/owlsecx/OCANBus/issues). Pull requests are welcome.
 
 ---
 
 ## 📦 Part of OwlSec Toolkit
 
-This tool is part of the **OwlSec** suite — a collection of 275+ security and privacy tools.
+OCANBus is part of the **OwlSec Toolkit**: 275+ original security and privacy tools,
+shipped in [Owl OS](https://github.com/owlsecx/owl-os).
 
 🔗 [owlsec.org](https://owlsec.org)
 
@@ -64,23 +160,6 @@ This tool is part of the **OwlSec** suite — a collection of 275+ security and 
 
 ## ©️ License
 
-Proprietary — © 2026 Owlsec LLC. All rights reserved.
+© 2026 Khaled.s.Haddad / Owlsec LLC
 
-*Tools are distributed as pre-built executables. Source code is proprietary.*
-
----
-
-## 🔍 Verification & Transparency
-
-This tool is closed-source. These files let you see exactly what is inside it,
-without the source:
-
-- [`SBOM.cdx.json`](SBOM.cdx.json) — CycloneDX inventory: SHA-256 of this
-  binary, the Go toolchain version it was built with, and every bundled
-  component with its exact version and license. Feed it to Grype, Trivy or
-  Dependency-Track to audit our dependencies for CVEs yourself.
-- [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) — the full license text
-  of every third-party component, extracted from this binary.
-
-Release signing, GPL compliance and vulnerability reporting:
-[**TRUST.md**](https://github.com/owlsecx/owl-os/blob/main/TRUST.md)
+Released under the [GNU General Public License v3.0](LICENSE).
