@@ -9,7 +9,7 @@ import (
 
 const (
 	appName    = "OCANBus"
-	appVersion = "1.0.1"
+	appVersion = "1.0"
 	appAuthor  = "khaled.s.haddad"
 	appWebsite = "owlsec.org"
 	appTagline = "CAN Bus Capture & Analysis Lab"
