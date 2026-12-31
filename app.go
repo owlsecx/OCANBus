@@ -4,12 +4,11 @@ import (
 	"fmt"
 	"path/filepath"
 	"strconv"
-	"strings"
 )
 
 const (
 	appName    = "OCANBus"
-	appVersion = "1.0"
+	appVersion = "2.0.0"
 	appAuthor  = "khaled.s.haddad"
 	appWebsite = "owlsec.org"
 	appTagline = "CAN Bus Capture & Analysis Lab"
@@ -63,6 +62,7 @@ type frame struct {
 	DLC   int
 	Data  []byte
 	Iface string
+	Err   bool // error frame
 }
 
 func (f frame) idStr() string {
@@ -70,8 +70,4 @@ func (f frame) idStr() string {
 		return fmt.Sprintf("%08X", f.ID)
 	}
 	return fmt.Sprintf("%03X", f.ID)
-}
-
-func isExtendedID(id uint32, raw string) bool {
-	return id > 0x7FF || len(strings.TrimLeft(raw, "0")) > 3
 }

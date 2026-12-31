@@ -4,17 +4,17 @@
 candump/log reader · DBC signal decode · UDS / OBD-II · per-ID stats · anomaly scan</p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Platform-Linux-0a0a0a?style=flat-square&labelColor=b30000" alt="Platform Linux"/>
-  <img src="https://img.shields.io/badge/Category-ONet-0a0a0a?style=flat-square&labelColor=b30000" alt="Category ONet"/>
-  <img src="https://img.shields.io/badge/License-GPL--3.0--only-0a0a0a?style=flat-square&labelColor=b30000" alt="License GPL-3.0-only"/>
-  <img src="https://img.shields.io/badge/Go-1.22%2B-0a0a0a?style=flat-square&labelColor=b30000" alt="Go 1.22+"/>
-  <img src="https://img.shields.io/badge/Deps-stdlib%20only-0a0a0a?style=flat-square&labelColor=b30000" alt="Deps stdlib only"/>
-  <img src="https://img.shields.io/badge/OwlSec-Toolkit-0a0a0a?style=flat-square&labelColor=b30000" alt="OwlSec Toolkit"/>
-  <img src="https://img.shields.io/badge/Version-1.0-0a0a0a?style=flat-square&labelColor=b30000" alt="Version 1.0"/>
+  <img src="https://img.shields.io/badge/Platform-Linux-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Category-ONet-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/License-GPL--3.0--only-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Go-1.22%2B-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Deps-stdlib%20only-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/OwlSec-Toolkit-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Version-2.0.0-0a0a0a?style=flat-square&labelColor=b30000"/>
 </p>
 
 <p align="center">
-  <a href="https://github.com/owlsecx/OCANBus/releases/tag/v1.0"><b>⬇️ Download v1.0</b></a> ·
+  <a href="https://github.com/owlsecx/OCANBus/releases/tag/v2.0.0"><b>⬇️ Download v2.0.0</b></a> ·
   <a href="https://owlsec.org"><b>owlsec.org</b></a>
 </p>
 
@@ -56,8 +56,10 @@ points at the anomalies, without ever touching the bus itself. That is OCANBus.
 - **Anomaly engine** — flooding, injection, diagnostic findings
 - ASCII **timeline** and full **ID map**
 - Sample capture (+ `.dbc`) generator, optionally with attack traffic
-- Reports: TXT / JSON / Markdown / CSV / SARIF; interactive menu + CLI
+- Reports: TXT / JSON / Markdown / CSV / SARIF / HTML; interactive menu + CLI
 - `--anomalies` exits `3` on HIGH/CRITICAL (CI-friendly)
+- Reads what `candump` prints on the screen too, SavvyCAN files, several buses in one capture
+- DBC files with multiplexed and floating-point signals
 
 ---
 
@@ -71,7 +73,7 @@ points at the anomalies, without ever touching the bus itself. That is OCANBus.
 ## 📥 Install / Download
 
 **Prebuilt Linux x86-64 binary** — download `OCANBus` from the
-[v1.0 release](https://github.com/owlsecx/OCANBus/releases/tag/v1.0):
+[v2.0.0 release](https://github.com/owlsecx/OCANBus/releases/tag/v2.0.0):
 
 ```bash
 chmod +x OCANBus
@@ -98,6 +100,8 @@ OCANBus --file capture.log --stats --json
 OCANBus --file capture.log --anomalies
 OCANBus --file capture.log --decode --dbc vehicle.dbc
 OCANBus --file capture.log --uds
+
+OCANBus --file capture.log --anomalies --save bus.html   # one self-contained page
 ```
 
 ---
@@ -119,8 +123,10 @@ doc.go
 engines.go
 format.go
 help.go
+html.go
 input.go
 main.go
+report_html.go
 modules.go
 settings.go
 signals.go

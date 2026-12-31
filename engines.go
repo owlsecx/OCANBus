@@ -33,10 +33,7 @@ func statsReport(frames []frame, st *stats, d *dbc, src string) *Report {
 		r.Add("Frame types", strings.Join(kinds, ", "))
 	}
 	var rows [][]string
-	for i, id := range st.Order {
-		if i >= CFG.Rows {
-			break
-		}
+	for _, id := range st.Order {
 		s := st.IDs[id]
 		period := "-"
 		if p := s.meanPeriod(); p > 0 {
@@ -44,12 +41,13 @@ func statsReport(frames []frame, st *stats, d *dbc, src string) *Report {
 		}
 		name := idName(id, d)
 		rows = append(rows, []string{s.idStr(), name, groupDigits(int64(s.Count)),
-			fmt.Sprintf("%.1f%%", float64(s.Count)/float64(st.Frames)*100), period, dlcStr(s), payloadSample(frames, id)})
+			fmt.Sprintf("%.1f%%", float64(s.Count)/float64(st.Frames)*100), period, dlcStr(s), hex.EncodeToString(s.lastData)})
 	}
-	r.SetTable([]string{"ID", "Name", "Count", "Share", "Period", "DLC", "Last payload"}, rows)
-	if len(st.Order) > CFG.Rows {
-		r.Note(fmt.Sprintf("%d more IDs — raise 'Rows in tables' or save the report.", len(st.Order)-CFG.Rows))
+	if len(st.Buses) > 1 {
+		r.Add("Buses", strconv.Itoa(len(st.Buses)))
 	}
+	captureNotes(r, st)
+	r.SetLong([]string{"ID", "Name", "Count", "Share", "Period", "DLC", "Last payload"}, rows, CFG.Rows)
 	return r
 }
 
@@ -71,14 +69,8 @@ func dlcStr(s *idStat) string {
 	return strings.Join(parts, "/")
 }
 
-func payloadSample(frames []frame, id uint32) string {
-	for i := len(frames) - 1; i >= 0; i-- {
-		if frames[i].ID == id {
-			return hex.EncodeToString(frames[i].Data)
-		}
-	}
-	return ""
-}
+// reportRows is the most lines one report takes.
+const reportRows = 50000
 
 func decodeReport(frames []frame, d *dbc, src string, filter uint32, hasFilter bool) *Report {
 	r := newReport("CAN Decode", src)
@@ -91,7 +83,7 @@ func decodeReport(frames []frame, d *dbc, src string, filter uint32, hasFilter b
 		matched++
 		m := d.Messages[f.ID]
 		if m == nil {
-			if shown < CFG.Rows {
+			if shown < reportRows {
 				rows = append(rows, []string{fmtT(f.T), f.idStr(), "(not in DBC)", hex.EncodeToString(f.Data), ""})
 				shown++
 			}
@@ -106,17 +98,18 @@ func decodeReport(frames []frame, d *dbc, src string, filter uint32, hasFilter b
 			}
 			parts = append(parts, dec.Name+"="+v)
 		}
-		if shown < CFG.Rows {
-			rows = append(rows, []string{fmtT(f.T), f.idStr(), m.Name, hex.EncodeToString(f.Data), trunc(strings.Join(parts, " "), 70)})
+		if shown < reportRows {
+			rows = append(rows, []string{fmtT(f.T), f.idStr(), m.Name, hex.EncodeToString(f.Data), strings.Join(parts, " ")})
 			shown++
 		}
 	}
 	r.AddHL("Frames decoded", groupDigits(int64(matched)))
 	r.Add("DBC messages", strconv.Itoa(len(d.Messages)))
-	r.SetTable([]string{"Time", "ID", "Message", "Raw", "Signals"}, rows)
+	r.SetLong([]string{"Time", "ID", "Message", "Raw", "Signals"}, rows, CFG.Rows)
 	if matched > shown {
-		r.Note(fmt.Sprintf("Showing %d of %d frames.", shown, matched))
+		r.Note(fmt.Sprintf("The report holds the first %d of %d frames.", shown, matched))
 	}
+	captureNotes(r, nil)
 	return r
 }
 
@@ -143,7 +136,7 @@ func udsReport(frames []frame, src string) *Report {
 			continue
 		}
 		count++
-		if len(rows) < CFG.Rows {
+		if len(rows) < reportRows {
 			rows = append(rows, []string{fmtT(f.T), f.idStr(), hex.EncodeToString(f.Data), msg})
 		}
 	}
@@ -151,7 +144,8 @@ func udsReport(frames []frame, src string) *Report {
 	if count == 0 {
 		r.Note("No UDS/OBD-II frames found (diagnostic IDs 0x7DF, 0x7E0-0x7EF or 29-bit 0x18DAxxxx).")
 	}
-	r.SetTable([]string{"Time", "ID", "Payload", "Decoded"}, rows)
+	r.SetLong([]string{"Time", "ID", "Payload", "Decoded"}, rows, CFG.Rows)
+	captureNotes(r, nil)
 	return r
 }
 
@@ -167,6 +161,10 @@ func timelineReport(frames []frame, st *stats, src string) *Report {
 	if span <= 0 {
 		span = float64(len(frames))
 	}
+	first := frames[0].T
+	for _, f := range frames {
+		first = min(first, f.T)
+	}
 	var body strings.Builder
 	for _, id := range top {
 		line := make([]byte, width)
@@ -179,7 +177,7 @@ func timelineReport(frames []frame, st *stats, src string) *Report {
 			}
 			pos := 0
 			if st.Span > 0 {
-				pos = int((f.T - frames[0].T) / span * float64(width-1))
+				pos = int((f.T - first) / span * float64(width-1))
 			}
 			if pos >= 0 && pos < width {
 				line[pos] = '|'
@@ -197,10 +195,7 @@ func idMapReport(st *stats, d *dbc, src string) *Report {
 	var rows [][]string
 	ids := append([]uint32(nil), st.Order...)
 	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
-	for i, id := range ids {
-		if i >= CFG.Rows {
-			break
-		}
+	for _, id := range ids {
 		s := st.IDs[id]
 		kind := "standard"
 		if s.Ext {
@@ -213,6 +208,7 @@ func idMapReport(st *stats, d *dbc, src string) *Report {
 		rows = append(rows, []string{s.idStr(), kind, role, groupDigits(int64(s.Count))})
 	}
 	r.AddHL("Unique IDs", strconv.Itoa(len(st.IDs)))
-	r.SetTable([]string{"ID", "Type", "Role", "Count"}, rows)
+	r.SetLong([]string{"ID", "Type", "Role", "Count"}, rows, CFG.Rows)
+	captureNotes(r, nil)
 	return r
 }

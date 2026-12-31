@@ -93,9 +93,12 @@ func moduleDecode(ctx context.Context) {
 	var filter uint32
 	hasFilter := false
 	if ids := ask("Filter to one ID (hex, Enter = all)"); ids != "" {
-		if v, err := strconv.ParseUint(strings.TrimPrefix(strings.ToLower(ids), "0x"), 16, 32); err == nil {
-			filter, hasFilter = uint32(v), true
+		v, err := strconv.ParseUint(strings.TrimPrefix(strings.ToLower(ids), "0x"), 16, 32)
+		if err != nil {
+			errMsg("Not a hexadecimal ID: " + ids)
+			return
 		}
+		filter, hasFilter = uint32(v), true
 	}
 	finishReport(decodeReport(frames, d, src, filter, hasFilter))
 }
@@ -224,8 +227,9 @@ func moduleReference(ctx context.Context) {
 	printHeader("CAN / UDS Reference")
 	section("Capture formats OCANBus reads")
 	table([]string{"Format", "Example"}, [][]string{
-		{"candump", "(1684912.123456) can0 123#DEADBEEF"},
-		{"candump -L", "1684912.123456 can0 123#DEADBEEF"},
+		{"candump -l / -L", "(1684912.123456) can0 123#DEADBEEF"},
+		{"candump screen", "can0  123   [4]  DE AD BE EF"},
+		{"plain log", "1684912.123456 can0 123#DEADBEEF"},
 		{"ASCII", "123#DEADBEEF   (or 18DAF110#02100300 for 29-bit)"},
 		{"CAN-FD", "123##1DEADBEEF   (## + flags nibble)"},
 		{"CSV", "SavvyCAN / generic: time,id,ext,rtr,bus,len,d0..d7"},
@@ -269,7 +273,7 @@ func init() {
 func toolHelp(h helpBox) {
 	h.Hdr("CAPTURES (read-only)")
 	h.Rows("candump:     (1684912.123) can0 123#DEADBEEF",
-		"candump -L:  1684912.123 can0 123#DEADBEEF",
+		"on screen:   can0  123   [4]  DE AD BE EF",
 		"ASCII:       123#DEADBEEF   ·   29-bit: 18DAF110#02100300",
 		"CSV:         SavvyCAN or time,id,ext,rtr,bus,len,d0..d7",
 		"Record with:  candump -l can0   (SocketCAN)")

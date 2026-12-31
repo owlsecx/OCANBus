@@ -37,7 +37,7 @@ func cliUsage() {
 	u.F("--attack", "Add attack traffic to --demo")
 	u.H("Output")
 	u.F("--json", "Print the report as JSON")
-	u.F("--save FILE", "Save as .txt .json .md .csv .sarif")
+	u.F("--save FILE", "Save as .txt .json .md .csv .sarif .html")
 	u.F("--no-color", "Disable ANSI colours")
 	u.F("--version", "Show version")
 	u.P("")
@@ -97,11 +97,16 @@ func cliMain(args []string) int {
 	}
 	if demo != "" {
 		cap, note := demoCapture(attack)
+		dbcOut := strings.TrimSuffix(cleanPath(demo), filepath.Ext(demo)) + ".dbc"
+		if dbcOut == cleanPath(demo) {
+			return cliFail("--demo writes a capture and a .dbc next to it: give the capture another ending")
+		}
 		if err := os.WriteFile(cleanPath(demo), cap, 0o644); err != nil {
 			return cliFinish(nil, err, jsonOut, "")
 		}
-		dbcOut := strings.TrimSuffix(cleanPath(demo), filepath.Ext(demo)) + ".dbc"
-		_ = os.WriteFile(dbcOut, demoDBC(), 0o644)
+		if err := os.WriteFile(dbcOut, demoDBC(), 0o644); err != nil {
+			return cliFinish(nil, err, jsonOut, "")
+		}
 		r := newReport("Generate Demo", demo)
 		r.AddHL("Capture", note)
 		r.Add("DBC", dbcOut)

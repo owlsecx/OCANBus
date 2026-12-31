@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 )
 
@@ -37,11 +38,32 @@ func rawSignal(data []byte, s dbcSignal) uint64 {
 }
 
 func physValue(raw uint64, s dbcSignal) float64 {
-	v := float64(raw)
-	if s.Signed && s.Len > 0 && s.Len < 64 && raw&(1<<uint(s.Len-1)) != 0 {
-		v = float64(int64(raw) - (1 << uint(s.Len)))
+	switch {
+	case s.Float == 32 && s.Len == 32:
+		return float64(math.Float32frombits(uint32(raw)))*s.Scale + s.Offset
+	case s.Float == 64 && s.Len == 64:
+		return math.Float64frombits(raw)*s.Scale + s.Offset
+	case s.Signed:
+		return float64(signedRaw(raw, s))*s.Scale + s.Offset
 	}
-	return v*s.Scale + s.Offset
+	return float64(raw)*s.Scale + s.Offset
+}
+
+// signedRaw is the whole number in the frame, negative when the sign bit is set.
+func signedRaw(raw uint64, s dbcSignal) int64 {
+	if s.Signed && s.Len > 0 && s.Len < 64 && raw&(1<<uint(s.Len-1)) != 0 {
+		return int64(raw) - (1 << uint(s.Len))
+	}
+	return int64(raw)
+}
+
+// fits tells whether every bit of the signal is inside the received bytes.
+func (s dbcSignal) fits(n int) bool {
+	last := s.Start + s.Len - 1
+	if s.Motorola {
+		last = (s.Start/8)*8 + (7 - s.Start%8) + s.Len - 1
+	}
+	return s.Len > 0 && s.Len <= 64 && last < n*8
 }
 
 type decoded struct {
@@ -55,10 +77,19 @@ type decoded struct {
 
 func decodeMessage(data []byte, m *message) []decoded {
 	var out []decoded
+	selector := -1
 	for _, s := range m.Signals {
+		if s.Mux && s.fits(len(data)) {
+			selector = int(rawSignal(data, s))
+		}
+	}
+	for _, s := range m.Signals {
+		if s.MuxID >= 0 && s.MuxID != selector || !s.fits(len(data)) {
+			continue // this frame does not carry the signal
+		}
 		raw := rawSignal(data, s)
 		d := decoded{Name: s.Name, Raw: raw, Value: physValue(raw, s), Unit: s.Unit}
-		if lbl, ok := s.Values[int64(raw)]; ok {
+		if lbl, ok := s.Values[signedRaw(raw, s)]; ok {
 			d.Label = lbl
 		}
 		if s.Min != s.Max && (d.Value < s.Min || d.Value > s.Max) {

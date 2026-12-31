@@ -28,7 +28,7 @@ func demoCapture(withAttack bool) ([]byte, string) {
 			emit(0x100, "ffff00005000ff00")
 		}
 		if withAttack && i == 300 {
-			// a UDS programming session + security access
+			// a UDS extended session + security access
 			b.WriteString(fmt.Sprintf("(%.6f) can0 7E0#0210030000000000\n", t+0.001))
 			b.WriteString(fmt.Sprintf("(%.6f) can0 7E8#0650030000000000\n", t+0.002))
 			b.WriteString(fmt.Sprintf("(%.6f) can0 7E0#0227010000000000\n", t+0.003))

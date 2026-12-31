@@ -15,6 +15,8 @@ type idStat struct {
 	Periods  []float64
 	DLCs     map[int]int
 	lastData []byte
+	lastOn   map[string]float64 // last time per interface
+	hist     [256]int
 	changing bool
 }
 
@@ -44,11 +46,11 @@ type stats struct {
 	ExtCount int
 	RTRCount int
 	FDCount  int
-	Errors   int
+	Buses    map[string]int
 }
 
 func analyzeFrames(frames []frame) *stats {
-	st := &stats{IDs: map[uint32]*idStat{}}
+	st := &stats{IDs: map[uint32]*idStat{}, Buses: map[string]int{}}
 	st.Frames = len(frames)
 	if len(frames) == 0 {
 		return st
@@ -73,12 +75,17 @@ func analyzeFrames(frames []frame) *stats {
 		}
 		s := st.IDs[f.ID]
 		if s == nil {
-			s = &idStat{ID: f.ID, Ext: f.Ext, FirstT: f.T, DLCs: map[int]int{}}
+			s = &idStat{ID: f.ID, Ext: f.Ext, FirstT: f.T, DLCs: map[int]int{}, lastOn: map[string]float64{}}
 			st.IDs[f.ID] = s
 			st.Order = append(st.Order, f.ID)
 		}
-		if s.Count > 0 && hasTime && f.T >= s.LastT {
-			s.Periods = append(s.Periods, f.T-s.LastT)
+		if before, ok := s.lastOn[f.Iface]; ok && hasTime && f.T >= before {
+			s.Periods = append(s.Periods, f.T-before)
+		}
+		s.lastOn[f.Iface] = f.T
+		st.Buses[f.Iface]++
+		for _, c := range f.Data {
+			s.hist[c]++
 		}
 		if s.lastData != nil && !bytesEqual(s.lastData, f.Data) {
 			s.changing = true
@@ -92,7 +99,7 @@ func analyzeFrames(frames []frame) *stats {
 	if hasTime {
 		st.Span = tN - t0
 	}
-	sort.Slice(st.Order, func(i, j int) bool { return st.IDs[st.Order[i]].Count > st.IDs[st.Order[j]].Count })
+	sort.SliceStable(st.Order, func(i, j int) bool { return st.IDs[st.Order[i]].Count > st.IDs[st.Order[j]].Count })
 	return st
 }
 
@@ -122,7 +129,7 @@ func busLoad(st *stats) float64 {
 		avgData := float64(s.Bytes) / float64(s.Count) * 8
 		bits += float64(s.Count) * (perFrame + avgData)
 	}
-	return bits / float64(CFG.Bitrate) / st.Span * 100
+	return bits / float64(CFG.Bitrate) / st.Span * 100 / float64(max(1, len(st.Buses)))
 }
 
 func idName(id uint32, d *dbc) string {
